@@ -104,71 +104,6 @@ async def get_reading_overview(
             detail=f"Error fetching reading overview: {str(e)}"
         )
 
-@router.get("/sessions")
-async def get_reading_progress(
-    book_id: Optional[int] = Query(None),
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_user_from_token)
-):
-    """Get reading progress for a book or all books"""
-    try:
-        if book_id:
-            # Get progress for specific book
-            library_entry = db.query(UserLibrary).filter(
-                UserLibrary.user_id == current_user.id,
-                UserLibrary.book_id == book_id
-            ).first()
-
-            if not library_entry:
-                # Create library entry if it doesn't exist
-                library_entry = UserLibrary(
-                    user_id=current_user.id,
-                    book_id=book_id,
-                    status="unread",
-                    progress=0.0
-                )
-                db.add(library_entry)
-                db.commit()
-                db.refresh(library_entry)
-
-            # Get latest reading session
-            latest_session = db.query(ReadingSession).filter(
-                ReadingSession.user_id == current_user.id,
-                ReadingSession.book_id == book_id
-            ).order_by(ReadingSession.created_at.desc()).first()
-
-            return {
-                "currentPage": int(library_entry.progress * 100) if library_entry.progress else 0,
-                "totalPages": 100,  # Default, should be from book metadata
-                "completion": library_entry.progress or 0.0,
-                "lastReadAt": library_entry.last_read_at.isoformat() if library_entry.last_read_at else None,
-                "readingTime": latest_session.duration if latest_session else 0.0,
-                "status": library_entry.status
-            }
-        else:
-            # Get all reading sessions for user
-            sessions = db.query(ReadingSession).filter(
-                ReadingSession.user_id == current_user.id
-            ).order_by(ReadingSession.created_at.desc()).all()
-
-            return [
-                {
-                    "id": session.id,
-                    "book_id": session.book_id,
-                    "duration": session.duration,
-                    "pages_read": session.pages_read,
-                    "progress": session.progress,
-                    "created_at": session.created_at.isoformat(),
-                    "updated_at": session.updated_at.isoformat() if session.updated_at else None
-                }
-                for session in sessions
-            ]
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error fetching reading progress: {str(e)}"
-        )
-
 @router.post("/sessions", response_model=ReadingSessionResponse)
 async def create_reading_session(
     session: ReadingSessionCreate,
@@ -209,66 +144,6 @@ async def create_reading_session(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error creating reading session: {str(e)}"
-        )
-
-@router.put("/sessions/{session_id}/progress")
-async def update_reading_progress(
-    session_id: int,
-    progress: ProgressSync,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_user_from_token)
-):
-    """Update reading progress for a session"""
-    try:
-        session = db.query(ReadingSession).filter(
-            ReadingSession.id == session_id,
-            ReadingSession.user_id == current_user.id
-        ).first()
-
-        if not session:
-            raise HTTPException(status_code=404, detail="Reading session not found")
-
-        # Update session
-        if progress.completion is not None:
-            session.progress = progress.completion
-        if progress.reading_time is not None:
-            session.duration = progress.reading_time
-
-        session.updated_at = datetime.utcnow()
-
-        # Update library entry
-        library_entry = db.query(UserLibrary).filter(
-            UserLibrary.user_id == current_user.id,
-            UserLibrary.book_id == session.book_id
-        ).first()
-
-        if library_entry:
-            if progress.completion is not None:
-                library_entry.progress = progress.completion
-            library_entry.last_read_at = datetime.utcnow()
-            if library_entry.progress >= 1.0:
-                library_entry.status = "completed"
-            elif library_entry.progress > 0:
-                library_entry.status = "reading"
-
-        db.commit()
-        db.refresh(session)
-
-        return {
-            "id": session.id,
-            "book_id": session.book_id,
-            "duration": session.duration,
-            "pages_read": session.pages_read,
-            "progress": session.progress,
-            "created_at": session.created_at.isoformat(),
-            "updated_at": session.updated_at.isoformat() if session.updated_at else None
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error updating reading progress: {str(e)}"
         )
 
 @router.post("/text-to-speech")
@@ -358,7 +233,7 @@ async def get_reading_goals(
         )
 
 @router.delete("/goals/{goal_id}")
-async def delete_reading_goal(
+async def delete_reading_goal_entry(
     goal_id: int,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user_from_token)

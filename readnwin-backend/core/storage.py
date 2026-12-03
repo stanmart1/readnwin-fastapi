@@ -23,10 +23,10 @@ class StorageManager:
         self.env = os.getenv("ENVIRONMENT", "")
         
         if self.env == "production":
-            self.base_dir = Path("/app/storage")
+            self.base_dir = Path(os.getenv("STORAGE_DIR", "/app/storage"))
             self.url_prefix = "/uploads"  # HTTP endpoint is always /uploads
         else:
-            self.base_dir = Path("uploads")
+            self.base_dir = Path(os.getenv("STORAGE_DIR", "uploads"))
             self.url_prefix = "/uploads"
         
         # Subdirectories

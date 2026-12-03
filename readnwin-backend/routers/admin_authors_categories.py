@@ -92,54 +92,6 @@ async def create_author(
         print(f"Author creation error (authors-new): {e}")
         raise HTTPException(status_code=500, detail=f"Failed to create author: {str(e)}")
 
-@router.post("/authors")
-async def create_author_simple(
-    author_data: AuthorCreate,
-    current_user = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Create new author - simple endpoint for book upload"""
-    check_admin_access(current_user)
-    try:
-        # Validate author name
-        if not author_data.name or not author_data.name.strip():
-            raise HTTPException(status_code=400, detail="Author name is required")
-        
-        clean_name = author_data.name.strip()
-        if len(clean_name) < 2:
-            raise HTTPException(status_code=400, detail="Author name must be at least 2 characters")
-        
-        # Check for existing author by name (case insensitive)
-        existing = db.query(Author).filter(Author.name.ilike(clean_name)).first()
-        if existing:
-            return {"message": "Author already exists", "author": {"id": existing.id, "name": existing.name}}
-        
-        # Create new author
-        author = Author(
-            name=clean_name,
-            email=author_data.email.strip() if author_data.email else None,
-            bio=author_data.bio.strip() if author_data.bio else None,
-            avatar_url=author_data.avatar_url.strip() if author_data.avatar_url else None,
-            is_active=author_data.status == 'active' if author_data.status else True
-        )
-        db.add(author)
-        db.commit()
-        db.refresh(author)
-        
-        return {
-            "message": "Author created successfully", 
-            "author": {
-                "id": author.id,
-                "name": author.name
-            }
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        db.rollback()
-        print(f"Author creation error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to create author: {str(e)}")
-
 @router.get("/categories-new")
 def get_categories(
     db: Session = Depends(get_db),
@@ -161,79 +113,6 @@ def get_categories(
         ]
     except Exception as e:
         print(f"Error in get_categories: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-
-@router.get("/authors")
-def get_authors(
-    page: int = 1,
-    limit: int = 20,
-    search: Optional[str] = None,
-    status: Optional[str] = None,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_user_from_token)
-):
-    """Get all authors with pagination and filters"""
-    check_admin_access(current_user)
-    try:
-        from models.book import Book
-        
-        # Query authors from Author table with book counts
-        query = db.query(Author)
-        
-        # Apply filters
-        if search:
-            query = query.filter(
-                (Author.name.ilike(f"%{search}%")) | 
-                (Author.email.ilike(f"%{search}%"))
-            )
-        
-        if status:
-            is_active = status == 'active'
-            query = query.filter(Author.is_active == is_active)
-        
-        # Get total count
-        total = query.count()
-        
-        # Apply pagination
-        authors = query.offset((page - 1) * limit).limit(limit).all()
-        
-        # Build response with book and sales data
-        authors_data = []
-        for author in authors:
-            # Count books by author_id
-            book_count = db.query(func.count(Book.id)).filter(Book.author_id == author.id).scalar() or 0
-            
-            # Get sales statistics
-            sales_stats = db.query(
-                func.count(OrderItem.id).label('total_sales'),
-                func.sum(OrderItem.price * OrderItem.quantity).label('total_revenue')
-            ).join(Order).join(Book).filter(
-                Book.author_id == author.id,
-                Order.status == 'completed'
-            ).first()
-            
-            authors_data.append({
-                "id": author.id,
-                "name": author.name,
-                "email": author.email,
-                "books_count": book_count,
-                "status": "active" if author.is_active else "inactive",
-                "created_at": author.created_at.isoformat() if author.created_at else None,
-                "total_sales": sales_stats.total_sales or 0 if sales_stats else 0,
-                "revenue": float(sales_stats.total_revenue or 0) if sales_stats else 0
-            })
-        
-        return {
-            "authors": authors_data,
-            "pagination": {
-                "page": page,
-                "limit": limit,
-                "total": total,
-                "pages": (total + limit - 1) // limit
-            }
-        }
-    except Exception as e:
-        print(f"Error in get_authors: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.get("/authors-new")

@@ -121,6 +121,27 @@ def add_to_cart(item: CartItem, current_user: User = Depends(get_current_user_fr
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to add item to cart: {str(e)}")
 
+@router.delete("/clear")
+def clear_cart(current_user: User = Depends(get_current_user_from_token), db: Session = Depends(get_db)):
+    try:
+        if not current_user or not current_user.id:
+            raise HTTPException(status_code=401, detail="User not authenticated")
+            
+        user_id = current_user.id
+        print(f"🗑️ Clearing cart for user {user_id}")
+        
+        deleted_count = db.query(Cart).filter(Cart.user_id == user_id).delete()
+        db.commit()
+        
+        print(f"✅ Cleared {deleted_count} items from cart for user {user_id}")
+        return {"message": "Cart cleared successfully", "items_cleared": deleted_count}
+    except HTTPException:
+        raise
+    except Exception as e:
+        db.rollback()
+        print(f"❌ Error clearing cart: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to clear cart: {str(e)}")
+
 @router.delete("/{item_id}")
 def remove_from_cart(item_id: int, current_user: User = Depends(get_current_user_from_token), db: Session = Depends(get_db)):
     try:
@@ -168,24 +189,3 @@ def transfer_guest_cart(transfer_data: GuestCartTransfer, current_user: User = D
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=f"Failed to transfer cart: {str(e)}")
-
-@router.delete("/clear")
-def clear_cart(current_user: User = Depends(get_current_user_from_token), db: Session = Depends(get_db)):
-    try:
-        if not current_user or not current_user.id:
-            raise HTTPException(status_code=401, detail="User not authenticated")
-            
-        user_id = current_user.id
-        print(f"🗑️ Clearing cart for user {user_id}")
-        
-        deleted_count = db.query(Cart).filter(Cart.user_id == user_id).delete()
-        db.commit()
-        
-        print(f"✅ Cleared {deleted_count} items from cart for user {user_id}")
-        return {"message": "Cart cleared successfully", "items_cleared": deleted_count}
-    except HTTPException:
-        raise
-    except Exception as e:
-        db.rollback()
-        print(f"❌ Error clearing cart: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Failed to clear cart: {str(e)}")

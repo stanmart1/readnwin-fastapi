@@ -4,7 +4,7 @@ from core.database import get_db
 from models.user import User
 from models.book import Book
 from models.order import Order
-from routers.auth import get_current_user_from_token
+from core.security import get_current_user_from_token
 import logging
 
 logger = logging.getLogger(__name__)

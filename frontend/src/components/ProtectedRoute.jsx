@@ -20,13 +20,13 @@ export const ProtectedRoute = ({ children, requiredRole = null, requiredPermissi
   const [isValid, setIsValid] = useState(false);
   const user = getUser();
 
-  // Check authentication
-  if (!isAuthenticated()) {
-    return <Navigate to="/login" replace />;
-  }
-
-  // Validate token on mount
+  // All hooks must run before any early return (Rules of Hooks).
   useEffect(() => {
+    if (!isAuthenticated()) {
+      setIsValidating(false);
+      return;
+    }
+
     const validateToken = async () => {
       try {
         await api.get('/auth/me');
@@ -39,8 +39,15 @@ export const ProtectedRoute = ({ children, requiredRole = null, requiredPermissi
         setIsValidating(false);
       }
     };
+
     validateToken();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Check authentication
+  if (!isAuthenticated()) {
+    return <Navigate to="/login" replace />;
+  }
 
   // Show loading while validating
   if (isValidating) {

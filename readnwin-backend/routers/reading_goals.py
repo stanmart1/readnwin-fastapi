@@ -163,15 +163,15 @@ async def get_reading_goals(
             # Determine status
             now = datetime.now(timezone.utc)
             if goal.completed:
-                status = "completed"
+                goal_status = "completed"
             elif now > goal.end_date:
-                status = "expired"
+                goal_status = "expired"
             elif progress_percentage >= 75:
-                status = "on_track"
+                goal_status = "on_track"
             elif progress_percentage >= 50:
-                status = "behind"
+                goal_status = "behind"
             else:
-                status = "far_behind"
+                goal_status = "far_behind"
             
             goal_responses.append(ReadingGoalResponse(
                 id=goal.id,
@@ -182,7 +182,7 @@ async def get_reading_goals(
                 start_date=goal.start_date,
                 end_date=goal.end_date,
                 completed=goal.completed,
-                status=status,
+                status=goal_status,
                 created_at=goal.created_at,
                 updated_at=goal.updated_at
             ))
@@ -289,15 +289,15 @@ async def get_reading_goal(
         # Determine status
         now = datetime.now(timezone.utc)
         if goal.completed:
-            status = "completed"
+            goal_status = "completed"
         elif now > goal.end_date:
-            status = "expired"
+            goal_status = "expired"
         elif progress_percentage >= 75:
-            status = "on_track"
+            goal_status = "on_track"
         elif progress_percentage >= 50:
-            status = "behind"
+            goal_status = "behind"
         else:
-            status = "far_behind"
+            goal_status = "far_behind"
         
         return ReadingGoalResponse(
             id=goal.id,
@@ -308,7 +308,7 @@ async def get_reading_goal(
             start_date=goal.start_date,
             end_date=goal.end_date,
             completed=goal.completed,
-            status=status,
+            status=goal_status,
             created_at=goal.created_at,
             updated_at=goal.updated_at
         )
@@ -369,15 +369,15 @@ async def update_reading_goal(
         # Determine status
         now = datetime.now(timezone.utc)
         if goal.completed:
-            status = "completed"
+            goal_status = "completed"
         elif now > goal.end_date:
-            status = "expired"
+            goal_status = "expired"
         elif progress_percentage >= 75:
-            status = "on_track"
+            goal_status = "on_track"
         elif progress_percentage >= 50:
-            status = "behind"
+            goal_status = "behind"
         else:
-            status = "far_behind"
+            goal_status = "far_behind"
         
         return ReadingGoalResponse(
             id=goal.id,
@@ -388,7 +388,7 @@ async def update_reading_goal(
             start_date=goal.start_date,
             end_date=goal.end_date,
             completed=goal.completed,
-            status=status,
+            status=goal_status,
             created_at=goal.created_at,
             updated_at=goal.updated_at
         )

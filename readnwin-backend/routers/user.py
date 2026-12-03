@@ -11,7 +11,6 @@ from models.user_library import UserLibrary
 from models.book import Book, Category
 from models.reading_session import ReadingSession
 from models.reading_goal import ReadingGoal
-from models.book import Book
 from pydantic import BaseModel
 from typing import List, Optional
 

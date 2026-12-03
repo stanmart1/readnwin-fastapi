@@ -44,7 +44,7 @@ class EmailFunctionAssignmentUpdate(BaseModel):
     priority: Optional[int] = None
 
 @router.get("/email-templates")
-def get_email_templates(
+def get_admin_email_templates(
     category: Optional[str] = Query(None),
     is_active: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
@@ -96,7 +96,7 @@ def get_email_templates(
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.post("/email-templates")
-def create_email_template(
+def create_admin_email_template(
     template_data: EmailTemplateCreate,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user_from_token)
@@ -142,7 +142,7 @@ def create_email_template(
         raise HTTPException(status_code=500, detail=str(e))
 
 @router.put("/email-templates/{template_id}")
-def update_email_template(
+def update_admin_email_template(
     template_id: int,
     template_data: EmailTemplateUpdate,
     db: Session = Depends(get_db),
@@ -177,8 +177,36 @@ def update_email_template(
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.delete("/email-templates/assignments")
+def delete_assignment(
+    function_id: int = Query(...),
+    template_id: int = Query(...),
+    db: Session = Depends(get_db),
+    current_user = Depends(get_current_user_from_token)
+):
+    """Remove template assignment"""
+    check_admin_access(current_user)
+    try:
+        assignment = db.query(AdminEmailFunctionAssignment).filter(
+            and_(
+                AdminEmailFunctionAssignment.function_id == function_id,
+                AdminEmailFunctionAssignment.template_id == template_id
+            )
+        ).first()
+        
+        if not assignment:
+            raise HTTPException(status_code=404, detail="Assignment not found")
+        
+        db.delete(assignment)
+        db.commit()
+        
+        return {"message": "Assignment removed successfully"}
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.delete("/email-templates/{template_id}")
-def delete_email_template(
+def delete_admin_email_template(
     template_id: int,
     db: Session = Depends(get_db),
     current_user = Depends(get_current_user_from_token)
@@ -387,34 +415,6 @@ def create_assignment(
         db.commit()
         
         return {"message": "Template assigned successfully"}
-    except Exception as e:
-        db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
-
-@router.delete("/email-templates/assignments")
-def delete_assignment(
-    function_id: int = Query(...),
-    template_id: int = Query(...),
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_user_from_token)
-):
-    """Remove template assignment"""
-    check_admin_access(current_user)
-    try:
-        assignment = db.query(AdminEmailFunctionAssignment).filter(
-            and_(
-                AdminEmailFunctionAssignment.function_id == function_id,
-                AdminEmailFunctionAssignment.template_id == template_id
-            )
-        ).first()
-        
-        if not assignment:
-            raise HTTPException(status_code=404, detail="Assignment not found")
-        
-        db.delete(assignment)
-        db.commit()
-        
-        return {"message": "Assignment removed successfully"}
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))

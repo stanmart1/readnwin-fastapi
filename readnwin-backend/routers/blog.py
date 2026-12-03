@@ -63,6 +63,47 @@ def get_blog_posts(skip: int = 0, limit: int = 100, db: Session = Depends(get_db
         print(f"Database error: {e}")
         return []
 
+@router.get("/posts/admin")
+def get_admin_blog_posts(
+    current_user: User = Depends(get_current_user_from_token),
+    db: Session = Depends(get_db)
+):
+    """Get blog posts for admin management"""
+    check_admin_access(current_user)
+    
+    try:
+        posts = db.query(BlogPost).all()
+        
+        return {
+            "success": True,
+            "posts": [
+                {
+                    "id": post.id,
+                    "title": post.title,
+                    "slug": post.slug,
+                    "excerpt": post.excerpt or (post.content[:200] if post.content else ""),
+                    "content": post.content or "",
+                    "author_name": "Admin",
+                    "status": "published" if getattr(post, 'is_published', True) else "draft",
+                    "featured": False,
+                    "category": "general",
+                    "tags": [],
+                    "read_time": 5,
+                    "views_count": 0,
+                    "likes_count": 0,
+                    "comments_count": 0,
+                    "created_at": post.created_at.isoformat() if hasattr(post, 'created_at') and post.created_at else None
+                }
+                for post in posts
+            ]
+        }
+    except Exception as e:
+        print(f"Error fetching admin blog posts: {e}")
+        return {
+            "success": True,
+            "posts": []
+        }
+
 @router.get("/posts/{slug}")
 def get_blog_post(slug: str, db: Session = Depends(get_db)):
     try:
@@ -397,47 +438,6 @@ def get_blog_categories(
     except Exception as e:
         print(f"Error fetching blog categories: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch blog categories")
-
-@router.get("/posts/admin")
-def get_admin_blog_posts(
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Get blog posts for admin management"""
-    check_admin_access(current_user)
-    
-    try:
-        posts = db.query(BlogPost).all()
-        
-        return {
-            "success": True,
-            "posts": [
-                {
-                    "id": post.id,
-                    "title": post.title,
-                    "slug": post.slug,
-                    "excerpt": post.excerpt or (post.content[:200] if post.content else ""),
-                    "content": post.content or "",
-                    "author_name": "Admin",
-                    "status": "published" if getattr(post, 'is_published', True) else "draft",
-                    "featured": False,
-                    "category": "general",
-                    "tags": [],
-                    "read_time": 5,
-                    "views_count": 0,
-                    "likes_count": 0,
-                    "comments_count": 0,
-                    "created_at": post.created_at.isoformat() if hasattr(post, 'created_at') and post.created_at else None
-                }
-                for post in posts
-            ]
-        }
-    except Exception as e:
-        print(f"Error fetching admin blog posts: {e}")
-        return {
-            "success": True,
-            "posts": []
-        }
 
 @router.post("/posts/{post_id}/images")
 def upload_blog_images(

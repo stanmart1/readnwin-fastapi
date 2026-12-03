@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from core.database import get_db
+from core.config import settings
 from core.security import get_current_user_from_token
 from models.user import User
 from models.payment_settings import PaymentGateway
 from pydantic import BaseModel
 from typing import Optional, Dict, Any
-import os
 import requests
 
 router = APIRouter(prefix="/flutterwave", tags=["flutterwave"])
@@ -47,7 +47,7 @@ async def initialize_payment(
             "tx_ref": payment_data.tx_ref,
             "amount": payment_data.amount,
             "currency": payment_data.currency,
-            "redirect_url": f"{os.getenv('NEXT_PUBLIC_API_URL', 'http://localhost:3000')}/payment/callback",
+            "redirect_url": f"{settings.frontend_url}/payment/callback",
             "payment_options": "card,mobilemoney,ussd,banktransfer",
             "customer": {
                 "email": payment_data.email,
@@ -57,7 +57,7 @@ async def initialize_payment(
             "customizations": {
                 "title": "ReadnWin Payment",
                 "description": f"Payment for order {payment_data.tx_ref}",
-                "logo": f"{os.getenv('NEXT_PUBLIC_API_URL', 'http://localhost:3000')}/logo.png"
+                "logo": f"{settings.frontend_url}/logo.png"
             },
             "meta": payment_data.meta or {}
         }
@@ -123,7 +123,7 @@ async def create_inline_payment(
             "customizations": {
                 "title": "ReadnWin Payment",
                 "description": f"Payment for order {payment_data.tx_ref}",
-                "logo": f"{os.getenv('NEXT_PUBLIC_API_URL', 'http://localhost:3000')}/logo.png"
+                "logo": f"{settings.frontend_url}/logo.png"
             },
             "meta": payment_data.meta or {}
         }

@@ -7,7 +7,7 @@ from core.database import get_db
 from core.security import get_current_user_from_token
 from models.user import User
 from models.payment import Payment, PaymentStatus
-from models.order import Order
+from models.order import Order, OrderItem
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/bank-transfer", tags=["bank-transfer"])

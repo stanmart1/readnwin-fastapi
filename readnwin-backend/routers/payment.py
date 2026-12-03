@@ -18,64 +18,6 @@ from schemas.payment import (
 
 router = APIRouter(prefix="/payment", tags=["payment"])
 
-@router.post("/verify", response_model=PaymentResponse)
-async def verify_payment(
-    verification: PaymentVerification,
-    db: Session = Depends(get_db),
-    current_user = Depends(get_current_user_from_token)
-):
-    """Verify a payment transaction"""
-    payment = db.query(Payment).filter(
-        Payment.transaction_reference == verification.transaction_reference,
-        Payment.user_id == current_user.id
-    ).first()
-    
-    if not payment:
-        raise HTTPException(status_code=404, detail="Payment not found")
-    
-    # Update payment status based on verification
-    if verification.verification_data.get("status") == "successful":
-        payment.status = PaymentStatus.COMPLETED
-        
-        # For Flutterwave payments: Auto-add eBooks to library and clear cart
-        from models.order import OrderItem
-        from models.book import Book
-        from models.user_library import UserLibrary
-        from models.cart import Cart
-        
-        # Add ebooks to library
-        ebook_items = db.query(OrderItem).join(Book).filter(
-            OrderItem.order_id == payment.order_id,
-            Book.format.in_(["ebook", "both"])
-        ).all()
-        
-        for item in ebook_items:
-            existing = db.query(UserLibrary).filter(
-                UserLibrary.user_id == current_user.id,
-                UserLibrary.book_id == item.book_id
-            ).first()
-            
-            if not existing:
-                library_item = UserLibrary(
-                    user_id=current_user.id,
-                    book_id=item.book_id,
-                    status="unread"
-                )
-                db.add(library_item)
-        
-        # Clear user's cart after successful Flutterwave payment
-        db.query(Cart).filter(Cart.user_id == current_user.id).delete()
-        
-    elif verification.verification_data.get("status") == "cancelled":
-        payment.status = PaymentStatus.FAILED
-        # Do NOT clear cart for cancelled payments - items remain for retry
-    else:
-        payment.status = PaymentStatus.FAILED
-    
-    db.commit()
-    db.refresh(payment)
-    return payment
-
 @router.post("/bank-transfer", response_model=PaymentResponse)
 async def process_bank_transfer(
     transfer: BankTransferWithProof,
@@ -124,7 +66,7 @@ async def process_bank_transfer(
     return payment
 
 @router.get("/gateways")
-async def get_payment_gateways(
+async def get_payment_gateway_options(
     db: Session = Depends(get_db)
 ) -> dict:
     """Get available payment gateways"""

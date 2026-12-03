@@ -47,6 +47,11 @@ def get_admin_without_active_check(
     if not payload:
         raise HTTPException(status_code=401, detail="Invalid token")
 
+    # Honour logout/revocation even for this elevated dependency.
+    from services.security_service import SecurityService
+    if SecurityService.is_token_blacklisted(db, token):
+        raise HTTPException(status_code=401, detail="Token has been revoked")
+
     user = db.query(User).filter(User.id == payload.get("sub")).first()
     if not user:
         raise HTTPException(status_code=404, detail="User not found")

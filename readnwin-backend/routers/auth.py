@@ -1,8 +1,14 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Request
-from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 from core.database import get_db
-from core.security import verify_password, get_password_hash, create_access_token, create_refresh_token, verify_token
+from core.security import (
+    verify_password,
+    get_password_hash,
+    create_access_token,
+    create_refresh_token,
+    verify_token,
+    get_current_user_from_token,
+)
 from models.user import User
 from models.role import Role, RolePermission
 from services.security_service import SecurityService
@@ -318,24 +324,6 @@ class UserResponse(BaseModel):
 
     class Config:
         from_attributes = True
-
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="auth/login")
-
-async def get_current_user_from_token(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
-    try:
-        payload = verify_token(token)
-        user_id = payload.get("sub")
-        if user_id is None:
-            raise HTTPException(status_code=401, detail="Invalid token")
-
-        # Fast query - no joins for better performance
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user:
-            raise HTTPException(status_code=401, detail="User not found")
-
-        return user
-    except Exception as e:
-        raise HTTPException(status_code=401, detail="Could not validate credentials")
 
 @router.post("/register")
 async def register(user_data: UserRegister, request: Request, db: Session = Depends(get_db)):

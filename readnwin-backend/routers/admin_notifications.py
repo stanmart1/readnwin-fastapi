@@ -7,36 +7,8 @@ from models.user import User
 from models.notification import Notification
 from pydantic import BaseModel
 from typing import Optional, List
-from fastapi.security import HTTPBearer
-from jose import JWTError, jwt
-from core.config import settings
 
 router = APIRouter(prefix="/admin/notifications", tags=["admin", "notifications"])
-
-security = HTTPBearer(auto_error=False)
-
-def get_user_or_none(token: Optional[str] = Depends(security), db: Session = Depends(get_db)) -> Optional[User]:
-    """Get user from token or return None if not authenticated (for stats endpoint)"""
-    if not token:
-        return None
-    
-    try:
-        payload = jwt.decode(token.credentials, settings.secret_key, algorithms=[settings.algorithm])
-        user_id = payload.get("sub")
-        if user_id is None:
-            return None
-        
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user or not user.is_active:
-            return None
-            
-        # Check if user has admin access
-        if not user.has_admin_access:
-            return None
-            
-        return user
-    except (JWTError, AttributeError):
-        return None
 
 class NotificationCreate(BaseModel):
     type: str
@@ -54,10 +26,11 @@ class BatchDeleteRequest(BaseModel):
 
 @router.get("/stats")
 def get_notification_stats(
-    current_user: Optional[User] = Depends(get_user_or_none),
+    current_user: User = Depends(get_current_user_from_token),
     db: Session = Depends(get_db)
 ):
     """Get notification statistics - DISABLED - returns empty stats"""
+    check_admin_access(current_user)
     # Stats disabled - always return empty stats
     return {
         "stats": {
@@ -83,72 +56,6 @@ def get_notification_stats(
             }
         }
     }
-
-@router.get("")
-def get_notifications(
-    page: int = Query(1, ge=1),
-    limit: int = Query(20, ge=1, le=100),
-    type: Optional[str] = Query(None),
-    isRead: Optional[str] = Query(None),
-    search: Optional[str] = Query(None),
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Get notifications with pagination and filtering - includes global admin notifications"""
-    check_admin_access(current_user)
-    
-    try:
-        # Get both global admin notifications and user-specific notifications
-        query = db.query(Notification).filter(
-            (Notification.user_id == None) |  # Global notifications
-            (Notification.user_id == current_user.id)  # User-specific notifications
-        )
-        
-        if type:
-            query = query.filter(Notification.type == type)
-        
-        if isRead:
-            is_read_bool = isRead.lower() == 'true'
-            query = query.filter(Notification.is_read == is_read_bool)
-        
-        if search:
-            query = query.filter(
-                (Notification.title.contains(search)) |
-                (Notification.message.contains(search))
-            )
-        
-        # Order by creation date
-        query = query.order_by(Notification.created_at.desc())
-        
-        total = query.count()
-        offset = (page - 1) * limit
-        notifications = query.offset(offset).limit(limit).all()
-        
-        return {
-            "notifications": [
-                {
-                    "id": notif.id,
-                    "user_id": notif.user_id,
-                    "first_name": "Admin" if notif.user_id is None else "User",
-                    "last_name": "System" if notif.user_id is None else str(notif.user_id),
-                    "user_email": "system@admin" if notif.user_id is None else f"user{notif.user_id}@example.com",
-                    "type": notif.type,
-                    "title": notif.title,
-                    "message": notif.message,
-                    "is_read": notif.is_read,
-                    "is_global": False,
-                    "priority": "normal",
-                    "extra_data": None,
-                    "created_at": notif.created_at.isoformat()
-                }
-                for notif in notifications
-            ],
-            "pages": (total + limit - 1) // limit,
-            "total": total
-        }
-    except Exception as e:
-        print(f"Error fetching notifications: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch notifications")
 
 @router.post("")
 def create_notification(
@@ -190,6 +97,28 @@ def create_notification(
         print(f"Error creating notification: {e}")
         raise HTTPException(status_code=500, detail="Failed to create notification")
 
+@router.put("/mark-all-read")
+def mark_all_notifications_as_read(
+    current_user: User = Depends(get_current_user_from_token),
+    db: Session = Depends(get_db)
+):
+    """Mark all notifications as read for the current admin user"""
+    check_admin_access(current_user)
+    
+    try:
+        updated_count = db.query(Notification).filter(
+            (Notification.user_id == None) |  # Global notifications
+            (Notification.user_id == current_user.id),  # User-specific notifications
+            Notification.is_read == False
+        ).update({"is_read": True}, synchronize_session=False)
+        
+        db.commit()
+        return {"message": f"Marked {updated_count} notifications as read"}
+    except Exception as e:
+        db.rollback()
+        print(f"Error marking all notifications as read: {e}")
+        raise HTTPException(status_code=500, detail="Failed to mark all notifications as read")
+
 @router.put("/{notification_id}")
 def update_notification(
     notification_id: int,
@@ -216,6 +145,27 @@ def update_notification(
         db.rollback()
         print(f"Error updating notification: {e}")
         raise HTTPException(status_code=500, detail="Failed to update notification")
+
+@router.delete("/batch-delete")
+def batch_delete_notifications(
+    request: BatchDeleteRequest,
+    current_user: User = Depends(get_current_user_from_token),
+    db: Session = Depends(get_db)
+):
+    """Batch delete notifications"""
+    check_admin_access(current_user)
+    
+    try:
+        deleted_count = db.query(Notification).filter(
+            Notification.id.in_(request.notificationIds)
+        ).delete(synchronize_session=False)
+        
+        db.commit()
+        return {"message": f"Successfully deleted {deleted_count} notifications"}
+    except Exception as e:
+        db.rollback()
+        print(f"Error batch deleting notifications: {e}")
+        raise HTTPException(status_code=500, detail="Failed to delete notifications")
 
 @router.delete("/{notification_id}")
 def delete_notification(
@@ -264,49 +214,6 @@ def mark_notification_as_read(
         db.rollback()
         print(f"Error marking notification as read: {e}")
         raise HTTPException(status_code=500, detail="Failed to mark notification as read")
-
-@router.put("/mark-all-read")
-def mark_all_notifications_as_read(
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Mark all notifications as read for the current admin user"""
-    check_admin_access(current_user)
-    
-    try:
-        updated_count = db.query(Notification).filter(
-            (Notification.user_id == None) |  # Global notifications
-            (Notification.user_id == current_user.id),  # User-specific notifications
-            Notification.is_read == False
-        ).update({"is_read": True}, synchronize_session=False)
-        
-        db.commit()
-        return {"message": f"Marked {updated_count} notifications as read"}
-    except Exception as e:
-        db.rollback()
-        print(f"Error marking all notifications as read: {e}")
-        raise HTTPException(status_code=500, detail="Failed to mark all notifications as read")
-
-@router.delete("/batch-delete")
-def batch_delete_notifications(
-    request: BatchDeleteRequest,
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Batch delete notifications"""
-    check_admin_access(current_user)
-    
-    try:
-        deleted_count = db.query(Notification).filter(
-            Notification.id.in_(request.notificationIds)
-        ).delete(synchronize_session=False)
-        
-        db.commit()
-        return {"message": f"Successfully deleted {deleted_count} notifications"}
-    except Exception as e:
-        db.rollback()
-        print(f"Error batch deleting notifications: {e}")
-        raise HTTPException(status_code=500, detail="Failed to delete notifications")
 
 @router.post("/create-sample")
 def create_sample_notifications(

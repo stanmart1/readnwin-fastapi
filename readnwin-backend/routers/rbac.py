@@ -271,7 +271,6 @@ def delete_role(role_id: int, user: User = Depends(require_permission("manage_ro
         raise HTTPException(status_code=500, detail="Failed to delete role")
 
 # Permission Management Endpoints
-@router.get("/permissions", response_model=List[PermissionResponse])
 @router.get("/permissions")
 def get_permissions(
     skip: int = 0,
@@ -579,7 +578,7 @@ def check_user_permission(permission_name: str, current_user: User = Depends(get
 
 # User Role Assignment
 @router.post("/users/{user_id}/assign-role")
-def assign_role_to_user(
+def assign_role_to_user_by_id(
     user_id: int, 
     role_id: int, 
     request: Request,
@@ -628,45 +627,6 @@ def assign_role_to_user(
         raise HTTPException(status_code=500, detail="Failed to assign role")
 
 # Get User Permissions
-@router.get("/users/{user_id}/permissions")
-def get_user_permissions(
-    user_id: int,
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    try:
-        user = db.query(User).filter(User.id == user_id).first()
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-        
-        if not user.role:
-            return {"permissions": [], "role": None}
-        
-        permissions = [
-            {
-                "id": rp.permission.id,
-                "name": rp.permission.name,
-                "display_name": rp.permission.display_name,
-                "resource": rp.permission.resource,
-                "action": rp.permission.action
-            }
-            for rp in user.role.permissions
-        ]
-        
-        return {
-            "permissions": permissions,
-            "role": {
-                "id": user.role.id,
-                "name": user.role.name,
-                "display_name": user.role.display_name
-            }
-        }
-    except HTTPException:
-        raise
-    except Exception as e:
-        print(f"Get user permissions error: {e}")
-        raise HTTPException(status_code=500, detail="Failed to get user permissions")
-
 # Get Audit Logs
 @router.get("/audit-logs")
 def get_audit_logs(

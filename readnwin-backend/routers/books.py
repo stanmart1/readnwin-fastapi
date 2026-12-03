@@ -137,6 +137,15 @@ def get_books(
             "pages": 0
         }
 
+@router.get("/categories/", response_model=List[dict])
+def get_categories(db: Session = Depends(get_db)):
+    try:
+        categories = db.query(Category).all()
+        return [{"id": cat.id, "name": cat.name, "description": cat.description} for cat in categories]
+    except Exception as e:
+        print(f"Database error: {e}")
+        return []
+
 @router.get("/{book_id}")
 def get_book(book_id: int, db: Session = Depends(get_db)):
     book = db.query(Book).filter(Book.id == book_id).first()
@@ -176,15 +185,6 @@ def get_book(book_id: int, db: Session = Depends(get_db)):
             "status": book.status
         }
     }
-
-@router.get("/categories/", response_model=List[dict])
-def get_categories(db: Session = Depends(get_db)):
-    try:
-        categories = db.query(Category).all()
-        return [{"id": cat.id, "name": cat.name, "description": cat.description} for cat in categories]
-    except Exception as e:
-        print(f"Database error: {e}")
-        return []
 
 @router.get("/{book_id}/reviews")
 def get_book_reviews(book_id: int, db: Session = Depends(get_db)):

@@ -2,6 +2,7 @@ from fastapi import APIRouter, Request, HTTPException, Depends
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from core.database import get_db
+from core.config import settings
 from models.payment import Payment, PaymentStatus
 from models.order import Order
 from models.cart import Cart
@@ -118,13 +119,9 @@ async def payment_callback(
                         order.status = "failed"
                     db.commit()
                     
-                    from core.config import settings
-                    from fastapi.responses import RedirectResponse
                     return RedirectResponse(url=f"{settings.frontend_url}/payment-failed?status=failed&order={order.order_number if order else ''}&message=Payment verification failed")
         
         # If no transaction_id, just redirect based on status
-        from core.config import settings
-        from fastapi.responses import RedirectResponse
         if status == "successful":
             order = db.query(Order).filter(Order.id == payment.order_id).first()
             return RedirectResponse(url=f"{settings.frontend_url}/order-confirmation/{order.order_number if order else payment.order_id}?status=pending")
@@ -134,6 +131,4 @@ async def payment_callback(
             
     except Exception as e:
         logger.error(f"Payment callback error: {str(e)}")
-        from core.config import settings
-        from fastapi.responses import RedirectResponse
         return RedirectResponse(url=f"{settings.frontend_url}/payment-failed?status=error&message={str(e)}")

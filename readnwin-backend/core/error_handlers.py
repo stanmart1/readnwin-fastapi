@@ -28,9 +28,9 @@ async def http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(
         status_code=exc.status_code,
         content=error_response(
-            message=exc.detail,
+            message=exc.detail if isinstance(exc.detail, str) else "Request failed",
             errors=[exc.detail] if isinstance(exc.detail, str) else exc.detail
-        ).dict()
+        ).model_dump(mode="json")
     )
 
 async def validation_exception_handler(request: Request, exc: ValidationError):
@@ -45,7 +45,7 @@ async def validation_exception_handler(request: Request, exc: ValidationError):
         content=error_response(
             message="Validation failed",
             errors=errors
-        ).dict()
+        ).model_dump(mode="json")
     )
 
 async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
@@ -57,7 +57,7 @@ async def sqlalchemy_exception_handler(request: Request, exc: SQLAlchemyError):
         content=error_response(
             message="Database operation failed",
             errors=["A database error occurred"]
-        ).dict()
+        ).model_dump(mode="json")
     )
 
 async def general_exception_handler(request: Request, exc: Exception):
@@ -69,7 +69,7 @@ async def general_exception_handler(request: Request, exc: Exception):
         content=error_response(
             message="Internal server error",
             errors=["An unexpected error occurred"]
-        ).dict()
+        ).model_dump(mode="json")
     )
 
 # Common HTTP exceptions

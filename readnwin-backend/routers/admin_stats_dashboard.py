@@ -48,7 +48,7 @@ def get_overview_stats(
         total_books = db.query(Book).count()
         total_orders = db.query(Order).count()
         total_revenue = db.query(func.coalesce(func.sum(Order.total_amount), 0)).scalar() or 0
-        pending_contacts = db.query(Contact).filter(Contact.status == "pending").count()
+        pending_contacts = db.query(Contact).filter(Contact.is_resolved.is_(False)).count()
         
         today = datetime.utcnow().date()
         active_users_today = db.query(ReadingSession).filter(
@@ -124,68 +124,3 @@ def get_reading_progress(
         print(f"Error fetching reading progress: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch reading progress")
 
-@router.get("/monthly-trends")
-def get_monthly_trends(
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Get monthly trends"""
-    check_admin_access(current_user)
-    
-    try:
-        trends = db.execute(text("""
-            SELECT
-                DATE_TRUNC('month', created_at) as month,
-                COUNT(*) as orders,
-                COALESCE(SUM(total_amount), 0) as revenue
-            FROM orders
-            WHERE created_at >= NOW() - INTERVAL '12 months'
-            GROUP BY DATE_TRUNC('month', created_at)
-            ORDER BY month
-        """)).fetchall()
-        
-        return {
-            "trends": [
-                {
-                    "month": row.month.strftime("%b %Y") if row.month else "",
-                    "orders": row.orders,
-                    "revenue": float(row.revenue)
-                }
-                for row in trends
-            ]
-        }
-    except Exception as e:
-        print(f"Error fetching monthly trends: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch monthly trends")
-
-@router.get("/daily-activity")
-def get_daily_activity(
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Get daily activity for last 7 days"""
-    check_admin_access(current_user)
-    
-    try:
-        activity = []
-        for i in range(7):
-            date = datetime.utcnow().date() - timedelta(days=6-i)
-            
-            active_users = db.query(ReadingSession).filter(
-                func.date(ReadingSession.created_at) == date
-            ).distinct(ReadingSession.user_id).count()
-            
-            orders = db.query(Order).filter(
-                func.date(Order.created_at) == date
-            ).count()
-            
-            activity.append({
-                "day": date.strftime("%a"),
-                "active": active_users,
-                "orders": orders
-            })
-        
-        return {"activity": activity}
-    except Exception as e:
-        print(f"Error fetching daily activity: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch daily activity")

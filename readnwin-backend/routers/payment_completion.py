@@ -12,6 +12,9 @@ from models.cart import Cart
 from models.book import Book
 from models.user_library import UserLibrary
 from pydantic import BaseModel
+import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/payment", tags=["payment"])
 

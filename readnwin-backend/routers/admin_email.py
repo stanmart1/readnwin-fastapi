@@ -177,6 +177,66 @@ def create_email_template(
         print(f"Error creating email template: {e}")
         raise HTTPException(status_code=500, detail="Failed to create email template")
 
+@router.get("/templates/categories")
+def get_email_template_categories(
+    current_user: User = Depends(get_current_user_from_token),
+    db: Session = Depends(get_db)
+):
+    """Get all email template categories"""
+    check_admin_access(current_user)
+
+    try:
+        categories = db.query(
+            EmailTemplate.category,
+            func.count(EmailTemplate.id).label('template_count')
+        ).group_by(EmailTemplate.category).all()
+
+        result = []
+        for category in categories:
+            result.append({
+                "name": category.category,
+                "template_count": category.template_count,
+                "description": f"Templates for {category.category}",
+                "color": "#3B82F6",
+                "icon": "ri-mail-line"
+            })
+
+        return {"categories": result}
+
+    except Exception as e:
+        print(f"Error fetching email categories: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch email categories")
+
+@router.get("/templates/stats")
+def get_email_template_stats(
+    current_user: User = Depends(get_current_user_from_token),
+    db: Session = Depends(get_db)
+):
+    """Get email template statistics"""
+    check_admin_access(current_user)
+
+    try:
+        total_templates = db.query(EmailTemplate).count()
+        active_templates = db.query(EmailTemplate).filter(EmailTemplate.is_active == True).count()
+
+        categories_stats = db.query(
+            EmailTemplate.category,
+            func.count(EmailTemplate.id).label('count')
+        ).group_by(EmailTemplate.category).all()
+
+        return {
+            "stats": {
+                "total": total_templates,
+                "active": active_templates,
+                "inactive": total_templates - active_templates,
+                "byCategory": {cat.category: cat.count for cat in categories_stats}
+            }
+        }
+
+    except Exception as e:
+        print(f"Error fetching email template stats: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch email template stats")
+
 @router.get("/templates/{template_id}")
 def get_email_template(
     template_id: int,
@@ -273,66 +333,6 @@ def delete_email_template(
         db.rollback()
         print(f"Error deleting email template: {e}")
         raise HTTPException(status_code=500, detail="Failed to delete email template")
-
-@router.get("/templates/categories")
-def get_email_template_categories(
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Get all email template categories"""
-    check_admin_access(current_user)
-
-    try:
-        categories = db.query(
-            EmailTemplate.category,
-            func.count(EmailTemplate.id).label('template_count')
-        ).group_by(EmailTemplate.category).all()
-
-        result = []
-        for category in categories:
-            result.append({
-                "name": category.category,
-                "template_count": category.template_count,
-                "description": f"Templates for {category.category}",
-                "color": "#3B82F6",
-                "icon": "ri-mail-line"
-            })
-
-        return {"categories": result}
-
-    except Exception as e:
-        print(f"Error fetching email categories: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch email categories")
-
-@router.get("/templates/stats")
-def get_email_template_stats(
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Get email template statistics"""
-    check_admin_access(current_user)
-
-    try:
-        total_templates = db.query(EmailTemplate).count()
-        active_templates = db.query(EmailTemplate).filter(EmailTemplate.is_active == True).count()
-
-        categories_stats = db.query(
-            EmailTemplate.category,
-            func.count(EmailTemplate.id).label('count')
-        ).group_by(EmailTemplate.category).all()
-
-        return {
-            "stats": {
-                "total": total_templates,
-                "active": active_templates,
-                "inactive": total_templates - active_templates,
-                "byCategory": {cat.category: cat.count for cat in categories_stats}
-            }
-        }
-
-    except Exception as e:
-        print(f"Error fetching email template stats: {e}")
-        raise HTTPException(status_code=500, detail="Failed to fetch email template stats")
 
 # Email Gateway Configuration Endpoints
 @router.post("/gateways")

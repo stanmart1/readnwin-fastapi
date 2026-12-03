@@ -1,61 +1,36 @@
 from logging.config import fileConfig
-import os
-from dotenv import load_dotenv
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
 
 from alembic import context
 
-# Import all models to ensure they're registered with Base.metadata
-from models.user import Base
+# Import app settings and metadata, and every model module so that all tables
+# are registered with Base.metadata for autogenerate support.
+from core.config import settings
+from core.database import Base
 from models import (
-    user, role, book, order, cart, contact, blog, faq, portfolio,
-    review, notification, reading_session, user_library, auth_log,
-    payment, payment_settings, shipping, enhanced_shopping, email,
-    email_templates, author, about_content, email_gateway,
-    reader_settings, achievement, system_settings, token_blacklist,
-    security_log
+    user, role, book, order, cart, contact, contact_settings, blog, faq,
+    portfolio, review, notification, reading_session, reading_goal,
+    user_library, auth_log, payment, payment_settings, shipping,
+    enhanced_shopping, email, email_templates, author, about_content,
+    email_gateway, reader_settings, achievement, system_settings,
+    token_blacklist, security_log, reading, audit_log, testimonial,
 )
-
-# Load environment variables from .env file
-load_dotenv()
-
-# Create URL with validation
-DB_USER = os.getenv("DB_USER")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
-DB_HOST = os.getenv("DB_HOST")
-DB_PORT = os.getenv("DB_PORT", "5432")
-DB_NAME = os.getenv("DB_NAME")
-
-# Validate required environment variables
-required_vars = ["DB_USER", "DB_PASSWORD", "DB_HOST", "DB_NAME"]
-missing_vars = [var for var in required_vars if not os.getenv(var)]
-if missing_vars:
-    raise ValueError(f"Missing required environment variables: {', '.join(missing_vars)}")
-
-DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config
 
-# Set the SQLAlchemy URL in the alembic config
-config.set_main_option("sqlalchemy.url", DATABASE_URL)
+# Set the SQLAlchemy URL from the application's single source of truth.
+config.set_main_option("sqlalchemy.url", settings.database_url)
 
 # Interpret the config file for Python logging.
-# This line sets up loggers basically.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
 target_metadata = Base.metadata
 
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
 
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode."""
@@ -73,26 +48,24 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode."""
-    configuration = config.get_section(config.config_ini_section)
-    
-    try:
-        connectable = engine_from_config(
-            configuration,
-            prefix="sqlalchemy.",
-            poolclass=pool.NullPool,
+    configuration = config.get_section(config.config_ini_section) or {}
+    configuration["sqlalchemy.url"] = settings.database_url
+
+    connectable = engine_from_config(
+        configuration,
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+
+    with connectable.connect() as connection:
+        context.configure(
+            connection=connection,
+            target_metadata=target_metadata,
+            compare_type=True,
         )
 
-        with connectable.connect() as connection:
-            context.configure(
-                connection=connection, target_metadata=target_metadata
-            )
-
-            with context.begin_transaction():
-                context.run_migrations()
-                
-    except Exception as e:
-        print(f"Migration failed: {e}")
-        raise
+        with context.begin_transaction():
+            context.run_migrations()
 
 
 if context.is_offline_mode():

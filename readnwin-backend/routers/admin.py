@@ -1249,36 +1249,6 @@ def get_admin_roles(
         print(f"Error fetching roles: {e}")
         return []
 
-
-
-        db.delete(user)
-        db.commit()
-
-        # Create audit log entry
-        from models.auth_log import AuthLog
-        audit_entry = AuthLog(
-            event_type="user_deleted",
-            user_id=current_user.id,
-            message=f"User {deleted_user_info['email']} deleted by admin",
-            log_metadata={
-                "deleted_user": deleted_user_info,
-                "action": "delete_user",
-                "admin_user_id": current_user.id,
-                "admin_email": current_user.email
-            }
-        )
-        db.add(audit_entry)
-        db.commit()
-
-        return {"success": True, "message": "User deleted successfully"}
-
-    except HTTPException:
-        raise
-    except Exception as e:
-        db.rollback()
-        print(f"Error deleting user: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete user: {str(e)}")
-
 @router.get("/stats/daily-activity")
 def get_daily_activity(
     current_user: User = Depends(get_current_user_from_token),

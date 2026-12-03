@@ -1,0 +1,41 @@
+name: readnwin-local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: readnwin-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: readnwin
+      POSTGRES_PASSWORD: readnwin_dev
+      POSTGRES_DB: readnwin
+    ports:
+      # Host 5433 avoids clashing with a locally installed Postgres on 5432
+      - "5433:5432"
+    volumes:
+      - readnwin_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U readnwin -d readnwin"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: readnwin-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      # Host 6380 avoids clashing with a locally installed Redis on 6379
+      - "6380:6379"
+    volumes:
+      - readnwin_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  readnwin_pgdata:
+  readnwin_redisdata:

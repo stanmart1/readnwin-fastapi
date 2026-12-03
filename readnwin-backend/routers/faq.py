@@ -120,6 +120,38 @@ def create_faq(
         print(f"Error creating FAQ: {e}")
         raise HTTPException(status_code=500, detail="Failed to create FAQ")
 
+@router.put("/admin")
+def save_admin_faqs(
+    faq_data: Dict[str, Any],
+    current_user: User = Depends(get_current_user_from_token),
+    db: Session = Depends(get_db)
+):
+    """Save FAQs from admin"""
+    check_admin_access(current_user)
+    
+    try:
+        sanitized_data = sanitize_html_content(faq_data)
+        db.query(FAQ).delete()
+        
+        for faq_item in sanitized_data.get('faqs', []):
+            new_faq = FAQ(
+                question=faq_item['question'],
+                answer=faq_item['answer'],
+                category=faq_item.get('category', 'general'),
+                priority=faq_item.get('priority', 0),
+                is_active=faq_item.get('is_active', True),
+                is_featured=faq_item.get('is_featured', False),
+                order_index=faq_item.get('order_index', 0)
+            )
+            db.add(new_faq)
+        
+        db.commit()
+        return {"message": "FAQs saved successfully"}
+    except Exception as e:
+        db.rollback()
+        print(f"Error saving admin FAQs: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save FAQs")
+
 @router.put("/{faq_id}")
 def update_faq(
     faq_id: int,
@@ -323,38 +355,6 @@ def sanitize_html_content(content):
     elif isinstance(content, list):
         return [sanitize_html_content(item) for item in content]
     return content
-
-@router.put("/admin")
-def save_admin_faqs(
-    faq_data: Dict[str, Any],
-    current_user: User = Depends(get_current_user_from_token),
-    db: Session = Depends(get_db)
-):
-    """Save FAQs from admin"""
-    check_admin_access(current_user)
-    
-    try:
-        sanitized_data = sanitize_html_content(faq_data)
-        db.query(FAQ).delete()
-        
-        for faq_item in sanitized_data.get('faqs', []):
-            new_faq = FAQ(
-                question=faq_item['question'],
-                answer=faq_item['answer'],
-                category=faq_item.get('category', 'general'),
-                priority=faq_item.get('priority', 0),
-                is_active=faq_item.get('is_active', True),
-                is_featured=faq_item.get('is_featured', False),
-                order_index=faq_item.get('order_index', 0)
-            )
-            db.add(new_faq)
-        
-        db.commit()
-        return {"message": "FAQs saved successfully"}
-    except Exception as e:
-        db.rollback()
-        print(f"Error saving admin FAQs: {e}")
-        raise HTTPException(status_code=500, detail="Failed to save FAQs")
 
 @router.post("/activate-all")
 def activate_all_faqs(

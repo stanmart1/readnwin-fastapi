@@ -50,12 +50,13 @@ def initialize_default_achievements(db: Session):
             }
         ]
         
-        # Only add achievements that don't already exist
+        # Only add achievements that don't already exist (match by name, not type,
+        # otherwise only the first achievement per type is ever created).
         added_count = 0
         for achievement_data in default_achievements:
             try:
                 existing = db.query(Achievement).filter(
-                    Achievement.achievement_type == achievement_data["achievement_type"]
+                    Achievement.name == achievement_data["name"]
                 ).first()
                 if not existing:
                     achievement = Achievement(**achievement_data)

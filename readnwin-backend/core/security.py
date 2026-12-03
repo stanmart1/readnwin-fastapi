@@ -10,7 +10,6 @@ from .database import get_db
 from models.user import User
 from models.role import Role, RolePermission
 from sqlalchemy.orm import joinedload
-from .admin_security import check_admin_access
 import uuid
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
